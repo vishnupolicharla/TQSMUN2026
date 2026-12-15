@@ -1566,12 +1566,61 @@ async function changePassword(ev){
   }
 }
 function clearEBMemberForm(){ $('ebMemberAdminForm').reset(); $('ebMemberUserId').value=''; $('ebMemberSaveBtn').textContent='Add EB'; }
-async function manageEBUsers(payload){
- if(!watcher?.is_super_admin)throw new Error('Only Super Admin can manage EB accounts.');
- const {data:sessionData,error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;
- const token=sessionData?.session?.access_token;if(!token)throw new Error('Super Admin session missing. Sign in again.');
- const {data,error}=await db.functions.invoke('manage-eb-users',{body:payload,headers:{Authorization:`Bearer ${token}`}});
- if(error)throw error;if(!data?.success)throw new Error(data?.error||'EB account operation was not confirmed.');return data;
+async function manageEBUsers(payload) {
+  if (!watcher?.is_super_admin) {
+    throw new Error('Only Super Admin can manage EB accounts.');
+  }
+
+  const { data: sessionData, error: sessionError } =
+    await db.auth.getSession();
+
+  if (sessionError) throw sessionError;
+
+  const token = sessionData?.session?.access_token;
+
+  if (!token) {
+    throw new Error('Super Admin session missing. Sign in again.');
+  }
+
+  const { data, error } = await db.functions.invoke(
+    'manage-eb-users',
+    {
+      body: payload,
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  );
+
+  if (error) {
+    let details = error.message || 'Unknown Edge Function error';
+
+    try {
+      if (error.context) {
+        const response = error.context.clone
+          ? error.context.clone()
+          : error.context;
+
+        const responseBody = await response.json();
+
+        details =
+          responseBody.error ||
+          responseBody.message ||
+          JSON.stringify(responseBody);
+      }
+    } catch (_) {}
+
+    console.error('manage-eb-users detailed error:', details);
+    throw new Error(details);
+  }
+
+  if (!data?.success) {
+    throw new Error(
+      data?.error || 'EB account operation was not confirmed.'
+    );
+  }
+
+  return data;
 }
 async function saveEBMember(ev){
  ev.preventDefault();if(!watcher?.is_super_admin)throw new Error('Only Super Admin can manage EB accounts.');
